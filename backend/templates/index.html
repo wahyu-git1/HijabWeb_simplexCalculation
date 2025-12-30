@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optimasi Produksi Hijab - Metode Simpleks</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .card { margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .table th { background-color: #f8f9fa; }
+        .hasil-optimal { background-color: #d4edda !important; }
+        .progress { height: 25px; margin-bottom: 10px; }
+        .function-box { 
+            background: #f8f9fa; 
+            border-left: 4px solid #007bff; 
+            padding: 15px; 
+            margin: 10px 0; 
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h1 class="text-center">Optimasi Produksi Hijab - Metode Simpleks</h1>
+                    </div>
+                </div>
+
+                <!-- Formulasi Masalah -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Formulasi Masalah</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="formulasi-container">
+                            <p>Loading formulasi...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Hijab -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Data Produk Hijab</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped">
+                                <thead class="thead-dark">
+                                    <tr>
+                                        <th>Kode</th>
+                                        <th>Jenis Hijab</th>
+                                        <th>Bahan Baku (m/kodi)</th>
+                                        <th>Waktu Mesin (menit/kodi)</th>
+                                        <th>Hari Kerja (menit/kodi)</th>
+                                        <th>Harga Jual (Rp/unit)</th>
+                                        <th>Keuntungan (Rp/unit)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="data-hijab-body">
+                                    <!-- Data akan diisi oleh JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kendala Produksi -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Kendala Produksi</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="card text-white bg-info">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Bahan Baku</h5>
+                                        <p class="card-text">3.875 meter</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card text-white bg-warning">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Kapasitas Mesin</h5>
+                                        <p class="card-text">12.480 menit</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card text-white bg-success">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Hari Kerja</h5>
+                                        <p class="card-text">17.280 menit</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pilihan Optimasi -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Pilihan Optimasi</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <button class="btn btn-primary w-100 btn-lg" onclick="hitungOptimasi('keuntungan')">
+                                    <i class="fas fa-chart-line"></i> Optimasi Keuntungan
+                                </button>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <button class="btn btn-success w-100 btn-lg" onclick="hitungOptimasi('omzet')">
+                                    <i class="fas fa-money-bill-wave"></i> Optimasi Omzet
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hasil Optimasi -->
+                <div id="hasil-container" style="display: none;">
+                    <!-- Hasil akan ditampilkan di sini -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://kit.fontawesome.com/your-fontawesome-kit.js"></script>
+    <script>
+        // Load data saat halaman dibuka
+        document.addEventListener('DOMContentLoaded', function() {
+            loadFormulasi();
+            loadDataHijab();
+        });
+
+        function loadFormulasi() {
+            fetch('/api/formulasi')
+                .then(response => response.json())
+                .then(data => {
+                    let html = `
+                        <h5>Variabel Keputusan:</h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Kode</th>
+                                        <th>Jenis Hijab</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.variabel_keputusan.map(v => `
+                                        <tr>
+                                            <td><strong>${v.kode}</strong></td>
+                                            <td>${v.nama}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h5 class="mt-4">Fungsi Tujuan:</h5>
+                        <div class="function-box">
+                            <strong>Keuntungan:</strong> ${data.fungsi_tujuan.keuntungan}<br>
+                            <strong>Omzet:</strong> ${data.fungsi_tujuan.omzet}
+                        </div>
+
+                        <h5 class="mt-4">Kendala:</h5>
+                        <ul>
+                            ${data.kendala.map(k => `<li>${k}</li>`).join('')}
+                        </ul>
+
+                        <h5>Batasan:</h5>
+                        <p>${data.batasan}</p>
+                        <p><em>${data.satuan}</em></p>
+                    `;
+                    document.getElementById('formulasi-container').innerHTML = html;
+                });
+        }
+
+        function loadDataHijab() {
+            fetch('/api/data-hijab')
+                .then(response => response.json())
+                .then(data => {
+                    let html = '';
+                    for (let kode in data) {
+                        const hijab = data[kode];
+                        html += `
+                            <tr>
+                                <td><strong>${kode}</strong></td>
+                                <td>${hijab.nama}</td>
+                                <td>${hijab.bahan_baku}</td>
+                                <td>${hijab.waktu_mesin}</td>
+                                <td>${hijab.hari_kerja}</td>
+                                <td>Rp ${hijab.harga_jual.toLocaleString()}</td>
+                                <td>Rp ${hijab.keuntungan.toLocaleString()}</td>
+                            </tr>
+                        `;
+                    }
+                    document.getElementById('data-hijab-body').innerHTML = html;
+                });
+        }
+
+        function hitungOptimasi(jenis) {
+            const button = event.target;
+            const originalText = button.innerHTML;
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menghitung...';
+
+            fetch('/api/optimasi', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ jenis_optimasi: jenis })
+            })
+            .then(response => response.json())
+            .then(data => {
+                button.disabled = false;
+                button.innerHTML = originalText;
+                
+                if (data.success) {
+                    tampilkanHasil(data);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                button.disabled = false;
+                button.innerHTML = originalText;
+                alert('Terjadi error: ' + error);
+            });
+        }
+
+        function tampilkanHasil(data) {
+            const container = document.getElementById('hasil-container');
+            const jenisText = data.jenis_optimasi === 'keuntungan' ? 'Keuntungan' : 'Omzet';
+            
+            let html = `
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h3>Hasil Optimasi ${jenisText}</h3>
+                    </div>
+                    <div class="card-body">
+                        <!-- Produksi Optimal -->
+                        <h4>Produksi Optimal</h4>
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Produk</th>
+                                        <th>Jenis Hijab</th>
+                                        <th>Produksi (Kodi)</th>
+                                        <th>Produksi (Unit)</th>
+                                        <th>Keuntungan</th>
+                                        <th>Omzet</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+            `;
+            
+            // Tampilkan data untuk setiap produk
+            for (let kode in data.produksi_kodi) {
+                const produk = data.data_hijab[kode];
+                const isOptimal = data.produksi_kodi[kode] > 0;
+                const rowClass = isOptimal ? 'hasil-optimal' : '';
+                
+                html += `
+                    <tr class="${rowClass}">
+                        <td><strong>${kode}</strong></td>
+                        <td>${produk.nama}</td>
+                        <td>${data.produksi_kodi[kode]}</td>
+                        <td>${data.produksi_unit[kode].toFixed(0)}</td>
+                        <td>Rp ${data.detail_keuntungan[kode].toLocaleString()}</td>
+                        <td>Rp ${data.detail_omzet[kode].toLocaleString()}</td>
+                    </tr>
+                `;
+            }
+            
+            html += `
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Hasil Optimasi -->
+                        <h4 class="mt-4">Perbandingan Hasil</h4>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <table class="table table-bordered">
+                                    <tr>
+                                        <th>Metode</th>
+                                        <th>${jenisText}</th>
+                                    </tr>
+                                    <tr>
+                                        <td>Awal</td>
+                                        <td>Rp ${data.hasil_optimasi.awal.toLocaleString()}</td>
+                                    </tr>
+                                    <tr class="table-success">
+                                        <td><strong>Optimal</strong></td>
+                                        <td><strong>Rp ${data.hasil_optimasi.optimal.toLocaleString()}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Selisih</td>
+                                        <td>Rp ${data.hasil_optimasi.selisih.toLocaleString()}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Kenaikan</td>
+                                        <td>${data.hasil_optimasi.persentase_kenaikan}%</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Slack Variables -->
+                        <h4>Utilisasi Sumber Daya</h4>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <strong>Bahan Baku:</strong><br>
+                                Sisa: ${data.slack_variables.bahan_baku} meter
+                                <div class="progress">
+                                    <div class="progress-bar bg-info" style="width: ${((3875 - data.slack_variables.bahan_baku) / 3875) * 100}%">
+                                        ${(((3875 - data.slack_variables.bahan_baku) / 3875) * 100).toFixed(1)}%
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Kapasitas Mesin:</strong><br>
+                                Sisa: ${data.slack_variables.kapasitas_mesin} menit
+                                <div class="progress">
+                                    <div class="progress-bar bg-warning" style="width: ${((12480 - data.slack_variables.kapasitas_mesin) / 12480) * 100}%">
+                                        ${(((12480 - data.slack_variables.kapasitas_mesin) / 12480) * 100).toFixed(1)}%
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Hari Kerja:</strong><br>
+                                Sisa: ${data.slack_variables.hari_kerja} menit
+                                <div class="progress">
+                                    <div class="progress-bar bg-success" style="width: ${((17280 - data.slack_variables.hari_kerja) / 17280) * 100}%">
+                                        ${(((17280 - data.slack_variables.hari_kerja) / 17280) * 100).toFixed(1)}%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="mt-3"><em>Iterasi simpleks: ${data.iterasi} iterasi - ${data.status}</em></p>
+                    </div>
+                </div>
+            `;
+            
+            container.innerHTML = html;
+            container.style.display = 'block';
+            
+            // Scroll ke hasil
+            container.scrollIntoView({ behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
